@@ -22,4 +22,7 @@ public sealed record AppSettings
     public bool AutomaticUpdateChecks { get; init; } = true;
     public bool NotifyOnFailure { get; init; } = true;
     public bool NotifyOnCompletion { get; init; } = true;
+
+    /// <summary>Set once the user accepts the Android SDK licence, so they are asked only once.</summary>
+    public bool AndroidSdkLicenseAccepted { get; init; }
 }

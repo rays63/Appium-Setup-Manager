@@ -16,6 +16,7 @@ public sealed partial class DoctorService : IDoctorService
     private readonly ICommandRunner _runner;
     private readonly IPlatformAdapter _platform;
     private readonly IHistoryService _history;
+    private readonly SemaphoreSlim _installGate;
 
     // ── Compiled regex fields ────────────────────────────────────────────────
 
@@ -30,8 +31,10 @@ public sealed partial class DoctorService : IDoctorService
 
     // ── Constructor ──────────────────────────────────────────────────────────
 
-    public DoctorService(ICommandRunner runner, IPlatformAdapter platform, IHistoryService history)
+    /// <param name="installGate">Share InstallerService's, so that a Fix never runs alongside an install.</param>
+    public DoctorService(ICommandRunner runner, IPlatformAdapter platform, IHistoryService history, SemaphoreSlim? installGate = null)
     {
+        _installGate = installGate ?? new SemaphoreSlim(1, 1);
         _runner = runner;
         _platform = platform;
         _history = history;
@@ -41,25 +44,22 @@ public sealed partial class DoctorService : IDoctorService
 
     public async Task<IReadOnlyList<DoctorCheck>> RunChecksAsync(CancellationToken ct = default)
     {
-        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeCts.CancelAfter(TimeSpan.FromSeconds(5));
-        var pct = probeCts.Token;
-
+        // No shared deadline across probes: a slow Appium CLI start must not turn into "not found" for
+        // everything else. Each command is bounded (and killed) by the runner's own timeout.
         // Single shared driver list fetch
-        var driverResult = await _runner.RunAsync("appium", "driver list --installed", pct).ConfigureAwait(false);
-        var driverOutput = driverResult.Success ? driverResult.StdOut : string.Empty;
+        var driverOutputTask = GetDriverListAsync(ct);
 
         var results = await Task.WhenAll(
-            CheckNodeAsync(pct),
-            CheckNpmAsync(pct),
-            CheckJdkAsync(pct),
-            CheckJavaHomeAsync(pct),
-            CheckAndroidHomeAsync(pct),
-            CheckAdbAsync(pct),
-            CheckAppiumAsync(pct),
-            CheckUiAutomator2Async(driverOutput, pct),
-            CheckXcuiTestAsync(driverOutput, pct),
-            CheckAppiumInspectorAsync(pct)
+            CheckNodeAsync(ct),
+            CheckNpmAsync(ct),
+            CheckJdkAsync(ct),
+            CheckJavaHomeAsync(ct),
+            CheckAndroidHomeAsync(ct),
+            CheckAdbAsync(ct),
+            CheckAppiumAsync(ct),
+            CheckUiAutomator2Async(driverOutputTask, ct),
+            CheckXcuiTestAsync(driverOutputTask, ct),
+            CheckAppiumInspectorAsync(ct)
         ).ConfigureAwait(false);
 
         // Filter out null (macOS-only checks on non-Mac) and return in stable order
@@ -67,6 +67,13 @@ public sealed partial class DoctorService : IDoctorService
     }
 
     public async Task<DoctorCheck> FixAndRecheckAsync(string checkName, CancellationToken ct = default)
+    {
+        await _installGate.WaitAsync(ct).ConfigureAwait(false);
+        try { return await FixAndRecheckCoreAsync(checkName, ct).ConfigureAwait(false); }
+        finally { _installGate.Release(); }
+    }
+
+    private async Task<DoctorCheck> FixAndRecheckCoreAsync(string checkName, CancellationToken ct)
     {
         // Map check name to remediation command and recheck probe
         var (command, recheck) = checkName switch
@@ -77,11 +84,15 @@ public sealed partial class DoctorService : IDoctorService
             _                     => throw new ArgumentException($"No auto-fix defined for check: {checkName}"),
         };
 
+        // Installing a driver twice is an error, so look again first: another screen may have done it.
+        if (checkName != "Appium" && await recheck(ct).ConfigureAwait(false) is { Result: CheckResult.Pass } alreadyFixed)
+            return alreadyFixed;
+
         // Run the fix command
         var parts = command.IndexOf(' ') is var i && i >= 0
             ? (command[..i], command[(i + 1)..])
             : (command, "");
-        await _runner.RunAsync(parts.Item1, parts.Item2, ct).ConfigureAwait(false);
+        var fix = await _runner.RunAsync(parts.Item1, parts.Item2, InstallerService.InstallTimeout, ct).ConfigureAwait(false);
 
         // Re-run the check probe
         var updated = await recheck(ct).ConfigureAwait(false);
@@ -93,7 +104,9 @@ public sealed partial class DoctorService : IDoctorService
         // must not break the repair flow itself.
         try
         {
-            await _history.RecordAsync(HistoryEntryType.Repair, $"Repaired {checkName}", result.Description, null, ct)
+            var repaired = fix.Success && result.Result == CheckResult.Pass;
+            var detail = fix.Success ? result.Description : CommandFailure.Describe(fix);
+            await _history.RecordAsync(HistoryEntryType.Repair, $"{(repaired ? "Repaired" : "Failed to repair")} {checkName}", detail, null, ct)
                 .ConfigureAwait(false);
         }
         catch
@@ -287,10 +300,10 @@ public sealed partial class DoctorService : IDoctorService
         }
     }
 
-    private async Task<DoctorCheck?> CheckUiAutomator2Async(string driverOutput, CancellationToken ct)
+    private async Task<DoctorCheck?> CheckUiAutomator2Async(Task<string> driverOutputTask, CancellationToken ct)
     {
         const string name = "UiAutomator2 Driver";
-        await Task.CompletedTask.ConfigureAwait(false);
+        var driverOutput = await driverOutputTask.ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
         var found = driverOutput.Contains("uiautomator2", StringComparison.OrdinalIgnoreCase);
@@ -301,10 +314,10 @@ public sealed partial class DoctorService : IDoctorService
         return Fail(name, "Drivers", "UiAutomator2 driver not installed", "appium driver install uiautomator2", true);
     }
 
-    private async Task<DoctorCheck?> CheckXcuiTestAsync(string driverOutput, CancellationToken ct)
+    private async Task<DoctorCheck?> CheckXcuiTestAsync(Task<string> driverOutputTask, CancellationToken ct)
     {
         const string name = "XCUITest Driver";
-        await Task.CompletedTask.ConfigureAwait(false);
+        var driverOutput = await driverOutputTask.ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
         if (!_platform.IsMacOs)
@@ -326,15 +339,7 @@ public sealed partial class DoctorService : IDoctorService
 
         try
         {
-            const string systemApp = "/Applications/Appium Inspector.app";
-            var userApp = Path.Combine(_platform.HomeDirectory, "Applications", "Appium Inspector.app");
-
-            string? foundPath = null;
-            if (Directory.Exists(systemApp))
-                foundPath = systemApp;
-            else if (Directory.Exists(userApp))
-                foundPath = userApp;
-
+            var foundPath = AppiumInspectorLocator.Find(_platform);
             if (foundPath is not null)
                 return new DoctorCheck(name, "Tools", CheckResult.Pass, $"Appium Inspector found at {foundPath}", null, false);
 
@@ -348,18 +353,16 @@ public sealed partial class DoctorService : IDoctorService
 
     // ── Fix recheck helpers ──────────────────────────────────────────────────
 
-    private async Task<DoctorCheck?> CheckUiAutomator2ForFixAsync(CancellationToken ct)
-    {
-        var driverResult = await _runner.RunAsync("appium", "driver list --installed", ct).ConfigureAwait(false);
-        var driverOutput = driverResult.Success ? driverResult.StdOut : string.Empty;
-        return await CheckUiAutomator2Async(driverOutput, ct).ConfigureAwait(false);
-    }
+    private Task<DoctorCheck?> CheckUiAutomator2ForFixAsync(CancellationToken ct) =>
+        CheckUiAutomator2Async(GetDriverListAsync(ct), ct);
 
-    private async Task<DoctorCheck?> CheckXcuiTestForFixAsync(CancellationToken ct)
+    private Task<DoctorCheck?> CheckXcuiTestForFixAsync(CancellationToken ct) =>
+        CheckXcuiTestAsync(GetDriverListAsync(ct), ct);
+
+    private async Task<string> GetDriverListAsync(CancellationToken ct)
     {
-        var driverResult = await _runner.RunAsync("appium", "driver list --installed", ct).ConfigureAwait(false);
-        var driverOutput = driverResult.Success ? driverResult.StdOut : string.Empty;
-        return await CheckXcuiTestAsync(driverOutput, ct).ConfigureAwait(false);
+        var result = await _runner.RunAsync("appium", "driver list --installed", ct).ConfigureAwait(false);
+        return result.Success ? result.StdOut : string.Empty;
     }
 
     // ── Static helpers ───────────────────────────────────────────────────────
