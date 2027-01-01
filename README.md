@@ -88,12 +88,14 @@ page. No .NET installation is required to run them.
 
 | OS | File |
 |---|---|
-| Windows | `windows-x64` or `windows-arm64` `.zip` |
+| Windows | `windows-x64-setup.exe` |
+| Windows on ARM | `windows-arm64-setup.exe` |
 | macOS, Apple Silicon (M1 and later) | `macos-arm64.dmg` |
 | macOS, Intel | `macos-x64.dmg` |
 | Ubuntu 22.04+ / Debian 12+ | `linux-x64.deb` |
 
-- **Windows** — unzip and run `AppiumSetupManager.exe`.
+- **Windows** — run the setup file. It needs no administrator rights. Builds aren't signed yet, so
+  if Windows shows "Windows protected your PC", choose **More info → Run anyway**.
 - **macOS** — open the `.dmg` and drag the app to **Applications**. Builds aren't
   notarized by Apple yet, so macOS blocks the first launch. Allow it in **System Settings →
   Privacy & Security → Open Anyway**, or run:
@@ -120,7 +122,8 @@ Check the [existing issues](../../issues) first in case it's already been raised
 
 ## Roadmap
 
-- A Windows installer (a zip exists today) and in-app updates.
+- In-app updates.
+- Windows code signing.
 - macOS code signing + notarization.
 - Desktop notifications outside the app window (inside it, they already appear).
 - Cleanup snapshots — a grace period to undo a storage cleanup.
@@ -165,8 +168,7 @@ scripts/make-linux-deb.sh <publish-dir> <version> <output.deb>    # run on Debia
 ```
 
 CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) builds all five
-targets for every pull request and attaches the macOS and Linux installers and the
-Windows zips to tagged releases.
+targets for every pull request and attaches the installers to tagged releases.
 
 ### Project layout
 
