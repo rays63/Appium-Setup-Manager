@@ -27,7 +27,16 @@ public partial class InstallViewModel : ObservableObject, IDisposable
     private bool _isScanning;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInstallAll), nameof(ShowAllInstalled))]
     private bool _isInstallingAll;
+
+    /// <summary>Whether anything is missing or outdated; null until a scan has told.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInstallAll), nameof(ShowAllInstalled))]
+    private bool? _hasMissing;
+
+    public bool ShowInstallAll   => HasMissing == true  && !IsInstallingAll;
+    public bool ShowAllInstalled => HasMissing == false && !IsInstallingAll;
 
     [ObservableProperty]
     private bool _hasRunLog;
@@ -78,6 +87,7 @@ public partial class InstallViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException)
         {
             SummaryText = Strings.InstallCancelled;
+            await MarkUnfinishedStepsCancelledAsync();
         }
         catch (Exception)
         {
@@ -88,6 +98,7 @@ public partial class InstallViewModel : ObservableObject, IDisposable
             IsInstallingAll = false;
             InstallAllMissingCommand.NotifyCanExecuteChanged();
             CancelCommand.NotifyCanExecuteChanged();
+            RetryCommand.NotifyCanExecuteChanged();
             SetComponentsBusy(false);
             if (string.IsNullOrEmpty(SummaryText))
                 UpdateSummary();
@@ -123,7 +134,10 @@ public partial class InstallViewModel : ObservableObject, IDisposable
         {
             await DrainAsync(_installer.InstallSelectedAsync(new[] { componentName }, ct), ct);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            await MarkUnfinishedStepsCancelledAsync();
+        }
         catch (Exception) { }
         finally
         {
@@ -158,6 +172,15 @@ public partial class InstallViewModel : ObservableObject, IDisposable
         await RefreshComponentsAsync();
     }
 
+    /// <summary>Scans again unless an install is running here. Returns whether it did.</summary>
+    public bool TryRefresh()
+    {
+        if (IsInstallingAll || Components.Any(c => c.IsInstalling))
+            return false;
+        _ = RefreshComponentsAsync();
+        return true;
+    }
+
     private async Task RefreshComponentsAsync()
     {
         _scanCts.Cancel();
@@ -174,10 +197,14 @@ public partial class InstallViewModel : ObservableObject, IDisposable
                 Components.Clear();
                 foreach (var result in results)
                     Components.Add(new ComponentStatusViewModel(result, InstallOneAsync));
+                HasMissing = results.Any(r => r.State is not (DetectionState.Found or DetectionState.NotApplicable));
             });
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { }
+        catch (Exception)
+        {
+            HasMissing = true; // unknown, so keep installing possible
+        }
         finally
         {
             IsScanning = false;
@@ -192,7 +219,7 @@ public partial class InstallViewModel : ObservableObject, IDisposable
 
     private async Task DrainAsync(IAsyncEnumerable<InstallStep> steps, CancellationToken ct)
     {
-        await foreach (var step in steps.WithCancellation(ct).ConfigureAwait(false))
+        await foreach (var step in steps.WithCancellation(ct))
         {
             var captured = step;
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -211,6 +238,14 @@ public partial class InstallViewModel : ObservableObject, IDisposable
             });
         }
     }
+
+    /// <summary>A cancelled step gets no final update from the service, and would keep showing as running.</summary>
+    private async Task MarkUnfinishedStepsCancelledAsync() =>
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            foreach (var step in Steps.Where(s => s.State is InstallStepState.Pending or InstallStepState.Running))
+                step.ApplyUpdate(new InstallStep(step.ComponentName, step.Command, InstallStepState.Failed, Strings.InstallCancelled, null));
+        });
 
     private void NotifyProgressChanged()
     {

@@ -34,6 +34,13 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _ = LoadAsync();
     }
 
+    /// <summary>Reloads the list. Always returns true: nothing here can be lost.</summary>
+    public bool TryRefresh()
+    {
+        _ = LoadAsync();
+        return true;
+    }
+
     private async Task LoadAsync()
     {
         _loadCts.Cancel();
@@ -80,7 +87,8 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         if (targetId is null)
             return;
 
-        var ct = _loadCts.Token;
+        // Not the load token: re-opening the screen reloads the list, and must not abort a restore.
+        var ct = CancellationToken.None;
         var rolledBack = false;
 
         entryVm.IsRestoring = true;

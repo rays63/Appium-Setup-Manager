@@ -131,6 +131,17 @@ public partial class ComponentStatusViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void OpenFolder()
+    {
+        var folder = Directory.Exists(InstallPath) ? InstallPath : Path.GetDirectoryName(InstallPath);
+        if (!Directory.Exists(folder))
+            return;
+
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { /* no file manager to open it with */ }
+    }
+
     // Ensures the displayed version always has exactly one leading "v".
     // Node.js probes return "v20.11.0"; npm/Appium return "10.2.4". Both render as "v20.11.0" / "v10.2.4".
     private static string NormaliseVersion(string v) =>

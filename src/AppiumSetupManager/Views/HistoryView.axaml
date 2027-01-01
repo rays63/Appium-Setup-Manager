@@ -55,7 +55,6 @@
                                                         <!-- Title + optional summary -->
                                                         <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
                                                             <TextBlock Classes="body-sm"
-                                                                       FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        ToolTip.Tip="{Binding Title}"
                                                                        Text="{Binding Title}" />

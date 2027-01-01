@@ -99,7 +99,7 @@
                                           AutomationProperties.Name="{Binding Name}" />
 
                                 <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Classes="body-md" FontWeight="SemiBold" Text="{Binding Name}" />
+                                    <TextBlock Classes="body-md" Text="{Binding Name}" />
                                     <TextBlock Classes="mono muted"
                                                Text="{Binding Path}"
                                                MaxWidth="420"
@@ -147,7 +147,7 @@
                 Margin="0,0,0,0">
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                    <TextBlock Classes="body-sm" FontWeight="SemiBold"
+                    <TextBlock Classes="body-sm"
                                Text="{Binding SelectedCount, StringFormat={x:Static strings:Strings.StorageSelectedCountFormat}}" />
                     <TextBlock Classes="body-sm muted"
                                Text="{Binding ReclaimGb, StringFormat={x:Static strings:Strings.StorageReclaimFormat}}" />

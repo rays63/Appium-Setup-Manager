@@ -14,7 +14,7 @@
             <Border Classes="card">
                 <StackPanel Spacing="14">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Classes="body-md" FontWeight="SemiBold"
+                        <TextBlock Grid.Column="0" Classes="body-md"
                                    Text="{x:Static strings:Strings.EnvironmentVariablesSectionTitle}" />
                         <Button Grid.Column="1"
                                 Classes="primary"
@@ -62,7 +62,7 @@
             <!-- ================= PATH Entries ================= -->
             <Border Classes="card">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="body-md" FontWeight="SemiBold"
+                    <TextBlock Classes="body-md"
                                Text="{x:Static strings:Strings.EnvironmentPathSectionTitle}" />
 
                     <TextBlock Classes="body-sm muted"
@@ -104,7 +104,7 @@
             <!-- ================= Toolchain Locations ================= -->
             <Border Classes="card">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="body-md" FontWeight="SemiBold"
+                    <TextBlock Classes="body-md"
                                Text="{x:Static strings:Strings.EnvironmentToolchainSectionTitle}" />
 
                     <ItemsControl ItemsSource="{Binding ToolchainRows}">
@@ -139,7 +139,7 @@
             <!-- ================= Backups & Restore Points ================= -->
             <Border Classes="card">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="body-md" FontWeight="SemiBold"
+                    <TextBlock Classes="body-md"
                                Text="{x:Static strings:Strings.EnvironmentBackupsSectionTitle}" />
 
                     <TextBlock Classes="body-sm muted"
@@ -160,7 +160,7 @@
                                           Data="{StaticResource IconHistory}" />
 
                                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                        <TextBlock Classes="mono" FontWeight="SemiBold" Text="{Binding VariableName}" />
+                                        <TextBlock Classes="mono" Text="{Binding VariableName}" />
                                         <TextBlock Classes="body-sm muted" Text="{Binding DisplayText}" TextWrapping="Wrap" />
                                     </StackPanel>
 

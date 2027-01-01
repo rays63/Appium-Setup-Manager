@@ -51,6 +51,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _environmentHealthPercent;
 
+    /// <summary>False until the first scan succeeds, so the starting 0% is not shown as a red result.</summary>
+    [ObservableProperty]
+    private bool _hasHealthResult;
+
+    /// <summary>Whether there is anything to install; the install buttons are hidden otherwise.</summary>
+    [ObservableProperty]
+    private bool _hasMissing;
+
     [ObservableProperty]
     private string _environmentHealthSubtext = string.Empty;
 
@@ -83,6 +91,15 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanRescan))]
     private Task RescanAsync() => ScanAsync();
 
+    /// <summary>Scans again unless an install or scan is running here. Returns whether it did.</summary>
+    public bool TryRefresh()
+    {
+        if (IsQuickInstalling || Components.Any(c => c.IsInstalling) || !CanRescan())
+            return false;
+        _ = ScanAsync();
+        return true;
+    }
+
     private async Task ScanAsync()
     {
         _scanCts.Cancel();
@@ -92,6 +109,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         IsScanning = true;
         RescanCommand.NotifyCanExecuteChanged();
         Components.Clear();
+        _envManager.RefreshFromSystem();
         PathValue = Environment.GetEnvironmentVariable("PATH");
 
         try
@@ -114,6 +132,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             EnvironmentHealthSubtext = issues == 0
                 ? Strings.DashboardHealthAllClear
                 : string.Format(Strings.DashboardHealthIssuesFormat, issues);
+            HasHealthResult = true;
+            HasMissing = issues > 0;
         }
         catch (OperationCanceledException)
         {
@@ -122,11 +142,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         catch (Exception)
         {
             SummaryText = Strings.DashboardScanFailed;
+            HasMissing = true; // unknown, so keep installing possible
         }
         finally
         {
             IsScanning = false;
             RescanCommand.NotifyCanExecuteChanged();
+            QuickInstallCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -169,7 +191,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         await RescanAsync();
     }
 
-    private bool CanQuickInstall() => !IsQuickInstalling && !IsScanning;
+    private bool CanQuickInstall() => HasMissing && !IsQuickInstalling && !IsScanning;
 
     [RelayCommand]
     private void AdvancedInstall() => AdvancedInstallRequested?.Invoke();

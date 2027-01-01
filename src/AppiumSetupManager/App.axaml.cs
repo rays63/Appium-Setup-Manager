@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using AppiumSetupManager.Core.Infrastructure;
 using AppiumSetupManager.Core.Platform;
 using AppiumSetupManager.Core.Services;
@@ -25,13 +26,17 @@ public partial class App : Application
             var logBuffer  = new LogBuffer(logService);
             var runner     = new CommandRunner(logService);
             var envManager = new EnvironmentVariableManager(platform);
+            // Started from a terminal that is older than the last install, PATH would miss its tools.
+            envManager.RefreshFromSystem();
             var detection  = new DetectionService(runner, platform);
             var backupStore = new EnvironmentBackupStore(platform);
-            var historyStore = new HistoryStore(platform);
+            var historyStore = new NotifyingHistory(new HistoryStore(platform));
+            var installGate = new SemaphoreSlim(1, 1);
             var settingsStore = new SettingsStore(platform);
-            var installer   = new InstallerService(runner, platform, envManager, detection, historyStore);
+            var installer   = new InstallerService(runner, platform, envManager, detection, historyStore,
+                new LicensePrompt(settingsStore, () => desktop.MainWindow), installGate);
             var installVm   = new InstallViewModel(installer, detection);
-            var doctorService = new DoctorService(runner, platform, historyStore);
+            var doctorService = new DoctorService(runner, platform, historyStore, installGate);
             var doctorVm    = new DoctorViewModel(doctorService);
             var storageService = new StorageService(platform);
             var cleanupService = new CleanupService(runner, historyStore, platform);
@@ -46,7 +51,14 @@ public partial class App : Application
             var themeService = new ThemeService(themeStore);
             var mainVm      = new MainWindowViewModel(logBuffer, logService, detection, installer, platform, envManager, themeService, installVm, doctorVm, storageVm, environmentVm, updatesVm, historyVm, logsVm, settingsVm);
 
-            desktop.MainWindow = new MainWindow { DataContext = mainVm };
+            var window = new MainWindow { DataContext = mainVm };
+            desktop.MainWindow = window;
+
+            historyStore.Recorded += (type, title, summary) => Dispatcher.UIThread.Post(() =>
+            {
+                mainVm.OnSomethingChanged();
+                window.Notify(type, title, summary, settingsStore.Current);
+            });
 
             desktop.ShutdownRequested += (_, _) =>
             {

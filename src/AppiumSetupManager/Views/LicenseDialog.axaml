@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:strings="using:AppiumSetupManager.Localization"
+        x:Class="AppiumSetupManager.Views.LicenseDialog"
+        Title="{x:Static strings:Strings.LicenseDialogTitle}"
+        Icon="/Assets/Icons/app-256.png"
+        Width="500" SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SurfaceBrush}">
+
+    <StackPanel Margin="24" Spacing="16">
+        <TextBlock Classes="headline-sm" Text="{x:Static strings:Strings.LicenseDialogTitle}" />
+        <TextBlock Classes="body-sm" TextWrapping="Wrap" Text="{x:Static strings:Strings.LicenseDialogBody}" />
+        <Button Classes="secondary" HorizontalAlignment="Left"
+                Content="{x:Static strings:Strings.LicenseDialogRead}" Click="OnReadClick" />
+        <TextBlock Classes="body-sm muted" TextWrapping="Wrap" Text="{x:Static strings:Strings.LicenseDialogUrl}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="secondary" IsCancel="True"
+                    Content="{x:Static strings:Strings.LicenseDialogDecline}" Click="OnDeclineClick" />
+            <Button Classes="primary"
+                    Content="{x:Static strings:Strings.LicenseDialogAccept}" Click="OnAcceptClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

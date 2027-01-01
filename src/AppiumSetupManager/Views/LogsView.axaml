@@ -68,16 +68,18 @@
 
         </Grid>
 
-        <!-- Log viewport — fixed dark terminal surface (theme-invariant), fills remaining height -->
+        <!-- Log viewport — fills remaining height -->
         <Border Background="{DynamicResource TerminalSurfaceBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="1"
                 CornerRadius="12">
             <Panel>
 
-                <ScrollViewer Padding="14,12"
+                <ScrollViewer x:Name="LogScrollViewer"
                               HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Auto"
                               IsVisible="{Binding HasVisibleEntries}">
-                    <ItemsControl ItemsSource="{Binding FilteredEntries}">
+                    <ItemsControl ItemsSource="{Binding FilteredEntries}" Margin="14,12,20,16">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:LogEntry">
                                 <TextBlock Text="{Binding Text}"
