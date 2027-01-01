@@ -218,6 +218,15 @@ public partial class EnvironmentViewModel : ObservableObject, IDisposable
         return backups.FirstOrDefault(e => e.VariableName == variableName)?.Id;
     }
 
+    /// <summary>Reloads unless that would throw away what the user is editing. Returns whether it did.</summary>
+    public bool TryRefresh()
+    {
+        if (IsSaving || VariableRows.Any(r => r.IsDirty))
+            return false;
+        _ = LoadAsync();
+        return true;
+    }
+
     private async Task LoadAsync()
     {
         _loadCts.Cancel();
@@ -229,6 +238,10 @@ public partial class EnvironmentViewModel : ObservableObject, IDisposable
         {
             var results = await _detection.ScanAllAsync(ct);
             var backups = await _backupStore.ListAsync(ct);
+
+            // Typed while the scan was running: keep it.
+            if (!IsSaving && VariableRows.Any(r => r.IsDirty))
+                return;
 
             VariableRows.Clear();
             foreach (var name in EditableVariableNames)

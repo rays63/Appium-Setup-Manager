@@ -27,6 +27,9 @@ public partial class UpdateCardViewModel : ObservableObject
 
     public string StatusLabel { get; }
 
+    /// <summary>False when nothing told us the newest version, e.g. for Node.js and Java.</summary>
+    public bool IsLatestKnown { get; }
+
     public string? InstalledVersionDisplay { get; }
     public string? LatestVersionDisplay { get; }
 
@@ -52,6 +55,8 @@ public partial class UpdateCardViewModel : ObservableObject
     [ObservableProperty]
     private string? _lastError;
 
+    public bool HasUpdate => Status == DetectionState.Outdated;
+
     public bool CanUpdate =>
         Status == DetectionState.Outdated && CatalogName is not null && !IsUpdating && !IsExternallyBusy;
 
@@ -74,7 +79,10 @@ public partial class UpdateCardViewModel : ObservableObject
             ? (SemVer.IsNewer(status.InstalledVersion, latestNpmVersion) ? DetectionState.Outdated : DetectionState.Found)
             : (status.State == DetectionState.Outdated ? DetectionState.Outdated : DetectionState.Found);
 
-        StatusLabel = Status == DetectionState.Outdated ? Strings.UpdatesStatusAvailable : Strings.UpdatesStatusUpToDate;
+        IsLatestKnown = hasLiveSignal;
+        StatusLabel = Status == DetectionState.Outdated ? Strings.UpdatesStatusAvailable
+            : hasLiveSignal ? Strings.UpdatesStatusUpToDate
+            : Strings.UpdatesStatusNotChecked;
 
         InstalledVersionDisplay = NormaliseVersion(status.InstalledVersion);
 
@@ -88,8 +96,8 @@ public partial class UpdateCardViewModel : ObservableObject
         }
         else
         {
-            // Found with no live signal — never fabricate a distinct "latest".
-            LatestVersionDisplay = InstalledVersionDisplay;
+            // Nothing was looked up, so there is no "latest" to show.
+            LatestVersionDisplay = null;
         }
 
         var installedForNote = InstalledVersionDisplay ?? Strings.UpdatesUnknownVersion;

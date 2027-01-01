@@ -1,11 +1,13 @@
 using AppiumSetupManager.Core.Infrastructure;
 using AppiumSetupManager.Core.Platform;
 using FluentAssertions;
+using Microsoft.Win32;
 using NSubstitute;
 using Xunit;
 
 namespace AppiumSetupManager.Tests.Infrastructure;
 
+[Collection("ProcessPath")]
 public class EnvironmentVariableManagerTests : IDisposable
 {
     private readonly string _tempHome;
@@ -164,6 +166,58 @@ public class EnvironmentVariableManagerTests : IDisposable
         resolved.Should().BeNull();
     }
 
+    [Fact]
+    public async Task TryConfigureJavaHomeAsync_SearchesAdditionalPaths_PrefersJdkOverJre_IgnoresJava8()
+    {
+        Environment.SetEnvironmentVariable("SHELL", "/bin/zsh");
+        string Java(string name, string version, bool withCompiler)
+        {
+            var home = Path.Combine(_tempHome, "Java", name);
+            Directory.CreateDirectory(Path.Combine(home, "bin"));
+            File.WriteAllText(Path.Combine(home, "bin", "java"), "");
+            if (withCompiler) File.WriteAllText(Path.Combine(home, "bin", "javac"), "");
+            File.WriteAllText(Path.Combine(home, "release"), $"IMPLEMENTOR=\"x\"\nJAVA_VERSION=\"{version}\"\n");
+            return home;
+        }
+        Java("a-jdk1.8", "1.8.0_401", withCompiler: true);
+        Java("b-jre-21", "21.0.1", withCompiler: false);
+        var expected = Java("c-jdk-21", "21.0.12", withCompiler: true);
+        _platform.DefaultJdkSearchPath.Returns(Path.Combine(_tempHome, "does-not-exist"));
+        _platform.AdditionalJdkSearchPaths.Returns([Path.Combine(_tempHome, "Java")]);
+
+        (await _sut.TryConfigureJavaHomeAsync()).Should().Be(expected);
+    }
+
+    // ── Windows PATH (registry) ──────────────────────────────────────────────
+
+    [Fact]
+    public void AppendToRegistryPath_KeepsUnexpandedEntriesAndValueKind()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        // A throwaway key — the user's real PATH is never touched.
+        var keyPath = $@"Software\AppiumSetupManagerTests\{Guid.NewGuid():N}";
+        using var key = Registry.CurrentUser.CreateSubKey(keyPath, writable: true);
+        try
+        {
+            const string original = @"%USERPROFILE%\bin;C:\Tools\";
+            key.SetValue("Path", original, RegistryValueKind.ExpandString);
+
+            EnvironmentVariableManager.AppendToRegistryPath(key, @"C:\sdk\platform-tools").Should().BeTrue();
+            EnvironmentVariableManager.AppendToRegistryPath(key, @"c:\SDK\platform-tools\").Should().BeFalse("it is already present");
+            EnvironmentVariableManager.AppendToRegistryPath(key, Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\bin")).Should().BeFalse();
+
+            key.GetValueKind("Path").Should().Be(RegistryValueKind.ExpandString);
+            key.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+               .Should().Be(original + @";C:\sdk\platform-tools");
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(keyPath);
+        }
+    }
+
     // ── TryConfigureAndroidHomeAsync ─────────────────────────────────────────
 
     [Fact]
@@ -193,9 +247,35 @@ public class EnvironmentVariableManagerTests : IDisposable
         resolved.Should().BeNull();
     }
 
+    [Fact]
+    public void MergePath_AddsOnlyMissingEntries_AndKeepsTheOrder() =>
+        EnvironmentVariableManager.MergePath(@"C:\a;C:\B\;", @"c:\b;C:\new", null, @"C:\new\;C:\a")
+            .Should().Be(@"C:\a;C:\B\;C:\new");
+
     public void Dispose()
     {
         if (Directory.Exists(_tempHome))
             Directory.Delete(_tempHome, recursive: true);
+    }
+
+    [Fact]
+    public void PickDirectory_UsesSavedValue_WhenInheritedIsMissingOrStale()
+    {
+        var saved = Path.GetTempPath();
+        var gone  = Path.Combine(saved, Guid.NewGuid().ToString());
+
+        EnvironmentVariableManager.PickDirectory(null, saved, null).Should().Be(saved);
+        EnvironmentVariableManager.PickDirectory(gone, null, saved).Should().Be(saved);
+    }
+
+    [Fact]
+    public void PickDirectory_KeepsInheritedValue_WhenValidOrNothingBetter()
+    {
+        var live = Path.GetTempPath();
+        var gone = Path.Combine(live, Guid.NewGuid().ToString());
+
+        EnvironmentVariableManager.PickDirectory(live, AppContext.BaseDirectory).Should().Be(live);
+        EnvironmentVariableManager.PickDirectory(gone, null, null).Should().Be(gone);
+        EnvironmentVariableManager.PickDirectory(null, null, null).Should().BeNull();
     }
 }

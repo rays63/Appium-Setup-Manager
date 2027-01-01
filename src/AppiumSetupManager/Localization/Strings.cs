@@ -79,6 +79,7 @@ public static class Strings
     public const string StatusNotFound       = "Not installed";
     public const string StatusNotApplicable  = "N/A";
     public const string InstallAllMissing     = "Install All Missing";
+    public const string InstallAllDone        = "✓ Everything is installed";
     public const string InstallStart          = "Install";
     public const string InstallCancel         = "Cancel";
     public const string InstallRetry          = "Retry";
@@ -99,10 +100,18 @@ public static class Strings
     public const string DoctorRunning           = "Running checks…";
     public const string DoctorFixing            = "Fixing…";
 
+    // ── Android SDK licence dialog ──────────────────────────────────────────────
+    public const string LicenseDialogTitle   = "Android SDK licence";
+    public const string LicenseDialogBody    = "The Android SDK is made by Google and has its own licence: the Android Software Development Kit License Agreement. Installing it from this app accepts that agreement in your name.\n\nPlease read it first. If you decline, the Android SDK is not installed.";
+    public const string LicenseDialogUrl     = "https://developer.android.com/studio/terms";
+    public const string LicenseDialogRead    = "Read the licence";
+    public const string LicenseDialogAccept  = "Accept and install";
+    public const string LicenseDialogDecline = "Decline";
+
     // ── Visual Redesign R1 — Dashboard reskin ──────────────────────────────────
     public const string DashboardHeroKicker        = "Automation Environment Status";
     public const string DashboardHeroHeadlineFormat = "{0:0}% environment ready";
-    public const string DashboardHeroEstimate      = "Est. 1–2 min";
+    public const string DashboardHeroEstimate      = "Large downloads can take several minutes";
     public const string DashboardQuickInstall      = "Quick Install";
     public const string DashboardAdvancedInstall   = "Advanced Install";
     public const string DashboardEnvVarsSummaryTitle = "Environment Variables";
@@ -110,7 +119,6 @@ public static class Strings
     public const string DashboardEnvVarStatusMissing    = "Missing";
     public const string DashboardComponentsSectionTitle = "Components";
     public const string DashboardOpenFolder        = "Open folder";
-    public const string DashboardRepair            = "Repair";
     public const string DashboardRequiredVersionFormat = "req {0}+";
 
     // ── Visual Redesign R1 — Installation flow-graph reskin ────────────────────
@@ -118,7 +126,6 @@ public static class Strings
     public const string InstallActiveGroup    = "In Progress";
     public const string InstallQueuedGroup    = "Queued";
     public const string InstallFailedGroup    = "Failed";
-    public const string InstallPause          = "Pause";
     public const string InstallStepDone       = "Done";
     public const string InstallStepSkipped    = "Skipped";
 
@@ -182,8 +189,8 @@ public static class Strings
 
     // ── R2 step 4 — PATH Entries card ───────────────────────────────────────────
     public const string EnvironmentPathSectionTitle         = "Add to PATH";
-    public const string EnvironmentPathCaption              = "Entries added here are appended to your shell profile. Existing entries can't be removed from this app.";
-    public const string EnvironmentPathWatermark            = "/usr/local/bin — directory to add";
+    public const string EnvironmentPathCaption              = "Entries added here are saved to your user PATH. Existing entries can't be removed from this app.";
+    public const string EnvironmentPathWatermark            = "Full path of the folder to add";
     public const string EnvironmentPathDirectoryFieldName   = "Directory to add to PATH";
     public const string EnvironmentPathBrowse               = "Browse…";
     public const string EnvironmentPathBrowseDialogTitle    = "Choose a directory to add to PATH";
@@ -200,6 +207,8 @@ public static class Strings
     public const string UpdatesStatusAvailable          = "Update available";
     public const string UpdatesSubtitleAvailableFormat  = "{0} update(s) available across your toolchain";
     public const string UpdatesSubtitleAllUpToDate      = "You're all set — everything is up to date";
+    public const string UpdatesStatusNotChecked         = "Installed";
+    public const string UpdatesSubtitleSomeNotChecked   = "No updates found. Items marked Installed can't be checked for newer versions.";
     public const string UpdatesReleaseNoteLiveFormat     = "Update available: {0} → {1}";
     public const string UpdatesReleaseNoteFloorFormat    = "Update available: {0} → v{1}+ required";
     public const string UpdatesUnknownVersion            = "unknown";

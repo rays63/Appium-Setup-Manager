@@ -57,26 +57,26 @@ public sealed partial class DetectionService : IDetectionService
 
     public async Task<IReadOnlyList<ComponentStatus>> ScanAllAsync(CancellationToken ct = default)
     {
-        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeCts.CancelAfter(TimeSpan.FromSeconds(5));
-        var pct = probeCts.Token;
-
+        // No shared deadline across probes: a slow Appium CLI start must not turn into "not found" for
+        // everything else. Each command is bounded (and killed) by the runner's own timeout.
         // Single shared driver list fetch — --json gives machine-readable names + versions.
-        var driverResult = await _runner.RunAsync("appium", "driver list --installed --json", pct).ConfigureAwait(false);
+        var driverTask = _runner.RunAsync("appium", "driver list --installed --json", ct);
 
         var coreResults = await Task.WhenAll(
-            ProbeHomebrewAsync(pct),
-            ProbeNodeAsync(pct),
-            ProbeNpmAsync(pct),
-            ProbeJdkAsync(pct),
-            ProbeJavaHomeAsync(pct),
-            ProbeAdbAsync(pct),
-            ProbeAndroidHomeAsync(pct),
-            ProbeXcodeAsync(pct),
-            ProbeXcodeCliToolsAsync(pct),
-            ProbeAppiumAsync(pct),
-            ProbeAppiumInspectorAsync(pct)
+            ProbeHomebrewAsync(ct),
+            ProbeNodeAsync(ct),
+            ProbeNpmAsync(ct),
+            ProbeJdkAsync(ct),
+            ProbeJavaHomeAsync(ct),
+            ProbeAdbAsync(ct),
+            ProbeAndroidHomeAsync(ct),
+            ProbeXcodeAsync(ct),
+            ProbeXcodeCliToolsAsync(ct),
+            ProbeAppiumAsync(ct),
+            ProbeAppiumInspectorAsync(ct)
         ).ConfigureAwait(false);
+
+        var driverResult = await driverTask.ConfigureAwait(false);
 
         // Each installed Appium driver is surfaced as its own component (with version).
         var drivers = ParseInstalledDrivers(driverResult);
@@ -144,10 +144,10 @@ public sealed partial class DetectionService : IDetectionService
 
             var majorStr = match.Groups[1].Value;
             var state = ClassifyVersion(majorStr, 11);
-            // Report the full stderr first-line as the installed version string.
-            var versionLine = result.StdErr.Split('\n', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
-            return new ComponentStatus(name, state, versionLine,
-                state == DetectionState.Outdated ? "11" : null, null, null);
+            // The first line is e.g.: java version "21.0.12" 2026-07-21 LTS
+            var version = result.StdErr[match.Index..].Split('"') is [_, var quoted, ..] ? quoted : majorStr;
+            return new ComponentStatus(name, state, version,
+                state == DetectionState.Outdated ? "11" : null, _platform.LocateExecutable("java"), null);
         }
         catch (OperationCanceledException)
         {
@@ -463,17 +463,10 @@ public sealed partial class DetectionService : IDetectionService
 
         try
         {
-            const string systemApp = "/Applications/Appium Inspector.app";
-            var userApp = Path.Combine(_platform.HomeDirectory, "Applications", "Appium Inspector.app");
-
-            string? foundPath = null;
-            if (Directory.Exists(systemApp))
-                foundPath = systemApp;
-            else if (Directory.Exists(userApp))
-                foundPath = userApp;
+            var foundPath = AppiumInspectorLocator.Find(_platform);
 
             return foundPath is not null
-                ? new ComponentStatus(name, DetectionState.Found, null, null, foundPath, null)
+                ? new ComponentStatus(name, DetectionState.Found, ReadFileVersion(foundPath), null, foundPath, null)
                 : NotFound(name);
         }
         catch (OperationCanceledException)
@@ -481,6 +474,12 @@ public sealed partial class DetectionService : IDetectionService
             return NotFound(name);
         }
     }
+
+    /// <summary>Version stored in a Windows program; null for anything else, such as a macOS app folder.</summary>
+    private static string? ReadFileVersion(string path) =>
+        File.Exists(path) && System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion is { Length: > 0 } version
+            ? version
+            : null;
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 

@@ -52,7 +52,6 @@
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Grid.Column="0"
                                                    Classes="body-md"
-                                                   FontWeight="SemiBold"
                                                    VerticalAlignment="Center"
                                                    Text="{Binding Name}" />
                                         <Border Grid.Column="1"
@@ -66,8 +65,10 @@
 
                                     <StackPanel Orientation="Horizontal" Spacing="18">
                                         <TextBlock Classes="mono muted"
+                                                   IsVisible="{Binding InstalledVersionDisplay, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                    Text="{Binding InstalledVersionDisplay, StringFormat={x:Static strings:Strings.UpdatesInstalledVersionFormat}}" />
                                         <TextBlock Classes="mono muted"
+                                                   IsVisible="{Binding LatestVersionDisplay, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                    Text="{Binding LatestVersionDisplay, StringFormat={x:Static strings:Strings.UpdatesLatestVersionFormat}}" />
                                     </StackPanel>
 
@@ -90,6 +91,7 @@
                                                 Classes="secondary"
                                                 HorizontalAlignment="Right"
                                                 Command="{Binding UpdateCommand}"
+                                                IsVisible="{Binding HasUpdate}"
                                                 IsEnabled="{Binding CanUpdate}"
                                                 AutomationProperties.Name="{Binding Name, StringFormat={x:Static strings:Strings.UpdatesUpdateComponentFormat}}">
                                             <StackPanel Orientation="Horizontal" Spacing="6">

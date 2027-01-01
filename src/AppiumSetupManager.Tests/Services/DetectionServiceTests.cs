@@ -378,4 +378,24 @@ public class DetectionServiceTests
 
         results.Should().HaveCount(13);
     }
+
+    [Fact]
+    public async Task ScanAll_SlowAppium_IsStillReportedFound()
+    {
+        // Regression: all probes used to share one 5-second deadline, so a slow Appium CLI start was
+        // reported as "not found" (or failed the whole scan). The mock honours the token it is given.
+        var runner = Substitute.For<ICommandRunner>();
+        var platform = NonMacPlatform();
+        WireAllInstantMocks(runner, platform);
+        runner.RunAsync("appium", "--version", Arg.Any<CancellationToken>())
+              .Returns(async call =>
+              {
+                  await Task.Delay(TimeSpan.FromSeconds(6), call.Arg<CancellationToken>());
+                  return OkResult("3.1.0");
+              });
+
+        var results = await new DetectionService(runner, platform).ScanAllAsync();
+
+        results.Single(r => r.Name == "Appium").State.Should().Be(DetectionState.Found);
+    }
 }

@@ -52,10 +52,11 @@
             <!-- Log output -->
             <ScrollViewer x:Name="LogScrollViewer"
                           IsVisible="{Binding !IsCollapsed}"
-                          Padding="14,12,14,48"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Entries}">
+                <!-- Margin on the content, not Padding on the ScrollViewer: padding is not part of the
+                     scrollable height, which cut off the last lines. -->
+                <ItemsControl ItemsSource="{Binding Entries}" Margin="14,12,20,16">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:LogEntry">
                             <TextBlock Text="{Binding Text}"

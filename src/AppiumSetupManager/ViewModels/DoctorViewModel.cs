@@ -12,6 +12,9 @@ public partial class DoctorViewModel : ObservableObject, IDisposable
 {
     private readonly IDoctorService _doctor;
     private CancellationTokenSource _cts = new();
+
+    // Separate from _cts: running the checks again must not cancel a repair.
+    private readonly CancellationTokenSource _fixCts = new();
     private readonly Dictionary<string, DoctorCheckViewModel> _checkMap = new();
 
     public ObservableCollection<DoctorCheckViewModel> Checks { get; } = new();
@@ -89,6 +92,15 @@ public partial class DoctorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Runs the checks again unless they, or a repair, are running. Returns whether it did.</summary>
+    public bool TryRefresh()
+    {
+        if (IsRunning || Checks.Any(c => c.IsFixing))
+            return false;
+        _ = RunChecksAsync();
+        return true;
+    }
+
     private async Task FixCheckAsync(string checkName)
     {
         if (!_checkMap.TryGetValue(checkName, out var vm)) return;
@@ -100,7 +112,7 @@ public partial class DoctorViewModel : ObservableObject, IDisposable
 
         try
         {
-            var updated = await _doctor.FixAndRecheckAsync(checkName, _cts.Token);
+            var updated = await _doctor.FixAndRecheckAsync(checkName, _fixCts.Token);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 vm.ApplyUpdate(updated);
@@ -137,5 +149,7 @@ public partial class DoctorViewModel : ObservableObject, IDisposable
     {
         _cts.Cancel();
         _cts.Dispose();
+        _fixCts.Cancel();
+        _fixCts.Dispose();
     }
 }
