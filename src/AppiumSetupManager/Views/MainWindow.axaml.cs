@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
+using AppiumSetupManager.Core.Models;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -180,6 +182,23 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(CommandLogViewModel.IsCollapsed) && sender is CommandLogViewModel vm)
             ApplyLogCollapsedState(vm.IsCollapsed);
+    }
+
+    private WindowNotificationManager? _notifications;
+
+    /// <summary>Shows a finished install, update or repair in the corner of the window, if Settings allow it.</summary>
+    public void Notify(HistoryEntryType type, string title, string? summary, AppSettings settings)
+    {
+        if (type is not (HistoryEntryType.Install or HistoryEntryType.Update or HistoryEntryType.Repair))
+            return;
+
+        var failed = title.StartsWith("Failed", StringComparison.Ordinal);
+        if (!(failed ? settings.NotifyOnFailure : settings.NotifyOnCompletion))
+            return;
+
+        _notifications ??= new WindowNotificationManager(this) { Position = NotificationPosition.TopRight, MaxItems = 3 };
+        var text = summary is { Length: > 160 } ? summary[..160] + "…" : summary;
+        _notifications.Show(new Notification(title, text, failed ? NotificationType.Error : NotificationType.Success));
     }
 
     private void ApplyLogCollapsedState(bool collapsed)

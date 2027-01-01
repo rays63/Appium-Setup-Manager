@@ -12,8 +12,7 @@
         <converters:InstallStepStateToGlyphConverter x:Key="StateToGlyph" />
 
         <!-- Shared "Command / Error / Suggested fix" terminal block, reused by the Active card and
-             the Failed row — restyled into a fixed-dark monospace terminal look (deliberately
-             theme-invariant, like any code/console surface, rather than following light/dark). -->
+             the Failed row — in a monospace terminal look. -->
         <DataTemplate x:Key="StepDetailBlock" x:DataType="vm:InstallStepViewModel">
             <StackPanel Spacing="8">
                 <Border IsVisible="{Binding IsCommandExpanded}"
@@ -73,8 +72,12 @@
                 <Button Classes="primary"
                         Content="{x:Static strings:Strings.InstallAllMissing}"
                         Command="{Binding InstallAllMissingCommand}"
-                        IsVisible="{Binding !IsInstallingAll}"
+                        IsVisible="{Binding ShowInstallAll}"
                         AutomationProperties.Name="Install all missing components" />
+                <TextBlock Classes="body-md"
+                           Foreground="{Binding Source={x:Static converters:ThemeBrushes.Success}}"
+                           Text="{x:Static strings:Strings.InstallAllDone}"
+                           IsVisible="{Binding ShowAllInstalled}" />
             </StackPanel>
         </Grid>
 
@@ -104,7 +107,7 @@
                                             AutomationProperties.Name="{Binding StatusLabel}" />
 
                                     <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-                                        <TextBlock Classes="body-md" FontWeight="SemiBold" Text="{Binding Name}" />
+                                        <TextBlock Classes="body-md" Text="{Binding Name}" />
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <TextBlock Classes="mono muted"
                                                        Text="{Binding VersionDisplay}"
@@ -164,11 +167,6 @@
                                 <TextBlock Grid.Column="0" Classes="label-caps"
                                            Foreground="{DynamicResource SecondaryBrush}"
                                            Text="{Binding Source={x:Static strings:Strings.InstallActiveGroup}, Converter={x:Static converters:ToUpperConverter.Instance}}" />
-                                <Button Grid.Column="1"
-                                        Classes="ghosticon"
-                                        Content="{x:Static strings:Strings.InstallPause}"
-                                        IsEnabled="False"
-                                        AutomationProperties.Name="{x:Static strings:Strings.InstallPause}" />
                                 <Button Grid.Column="2"
                                         Classes="ghosticon"
                                         Content="{x:Static strings:Strings.InstallCancel}"
@@ -195,7 +193,6 @@
                                                                Margin="0,0,14,0" />
                                                     <TextBlock Grid.Column="1"
                                                                Classes="body-md"
-                                                               FontWeight="SemiBold"
                                                                Text="{Binding ComponentName}"
                                                                VerticalAlignment="Center" />
                                                     <Button Grid.Column="2"
@@ -236,7 +233,6 @@
                                                            Margin="0,0,14,0" />
                                                 <TextBlock Grid.Column="1"
                                                            Classes="body-md"
-                                                           FontWeight="SemiBold"
                                                            Text="{Binding ComponentName}"
                                                            VerticalAlignment="Center" />
                                                 <Button Grid.Column="2"

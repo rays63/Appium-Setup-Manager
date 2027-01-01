@@ -7,9 +7,6 @@ namespace AppiumSetupManager.Converters;
 
 public sealed class DetectionStateToBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush FoundBrush       = new(Color.Parse("#2ECC8A"));
-    private static readonly SolidColorBrush OutdatedBrush    = new(Color.Parse("#F6A623"));
-    private static readonly SolidColorBrush NotFoundBrush    = new(Color.Parse("#E05252"));
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -19,9 +16,9 @@ public sealed class DetectionStateToBrushConverter : IValueConverter
 
         return state switch
         {
-            DetectionState.Found         => FoundBrush,
-            DetectionState.Outdated      => OutdatedBrush,
-            DetectionState.NotFound      => NotFoundBrush,
+            DetectionState.Found         => ThemeBrushes.Success,
+            DetectionState.Outdated      => ThemeBrushes.Warning,
+            DetectionState.NotFound      => ThemeBrushes.Danger,
             DetectionState.NotApplicable => TransparentBrush,
             _                            => null,
         };

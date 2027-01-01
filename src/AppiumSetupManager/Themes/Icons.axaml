@@ -38,7 +38,7 @@
 
     <StreamGeometry x:Key="IconLogs">M4,6 L20,6 M4,12 L20,12 M4,18 L20,18</StreamGeometry>
 
-    <StreamGeometry x:Key="IconSettings">M9,12 A3,3 0 1 0 9.01,12 M19,12 L21.5,12 M16.95,16.95 L18.72,18.72 M12,19 L12,21.5 M7.05,16.95 L5.28,18.72 M5,12 L2.5,12 M7.05,7.05 L5.28,5.28 M12,5 L12,2.5 M16.95,7.05 L18.72,5.28</StreamGeometry>
+    <StreamGeometry x:Key="IconSettings">M10.34,4.79 L10.61,2.10 L13.39,2.10 L13.66,4.79 L15.92,5.72 L18.02,4.01 L19.99,5.98 L18.28,8.08 L19.21,10.34 L21.90,10.61 L21.90,13.39 L19.21,13.66 L18.28,15.92 L19.99,18.02 L18.02,19.99 L15.92,18.28 L13.66,19.21 L13.39,21.90 L10.61,21.90 L10.34,19.21 L8.08,18.28 L5.98,19.99 L4.01,18.02 L5.72,15.92 L4.79,13.66 L2.10,13.39 L2.10,10.61 L4.79,10.34 L5.72,8.08 L4.01,5.98 L5.98,4.01 L8.08,5.72 Z M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 Z</StreamGeometry>
 
     <!-- Top bar -->
     <StreamGeometry x:Key="IconSearch">M11,4 A7,7 0 1 0 11.01,4 M16,16 L21,21</StreamGeometry>
@@ -50,6 +50,6 @@
     <!-- Same silhouette as IconSettings — kept as a distinct key so the top-bar
          settings button and the sidebar Settings nav row can be themed/replaced
          independently later without touching each other. -->
-    <StreamGeometry x:Key="IconGear">M9,12 A3,3 0 1 0 9.01,12 M19,12 L21.5,12 M16.95,16.95 L18.72,18.72 M12,19 L12,21.5 M7.05,16.95 L5.28,18.72 M5,12 L2.5,12 M7.05,7.05 L5.28,5.28 M12,5 L12,2.5 M16.95,7.05 L18.72,5.28</StreamGeometry>
+    <StreamGeometry x:Key="IconGear">M10.34,4.79 L10.61,2.10 L13.39,2.10 L13.66,4.79 L15.92,5.72 L18.02,4.01 L19.99,5.98 L18.28,8.08 L19.21,10.34 L21.90,10.61 L21.90,13.39 L19.21,13.66 L18.28,15.92 L19.99,18.02 L18.02,19.99 L15.92,18.28 L13.66,19.21 L13.39,21.90 L10.61,21.90 L10.34,19.21 L8.08,18.28 L5.98,19.99 L4.01,18.02 L5.72,15.92 L4.79,13.66 L2.10,13.39 L2.10,10.61 L4.79,10.34 L5.72,8.08 L4.01,5.98 L5.98,4.01 L8.08,5.72 Z M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 Z</StreamGeometry>
 
 </ResourceDictionary>

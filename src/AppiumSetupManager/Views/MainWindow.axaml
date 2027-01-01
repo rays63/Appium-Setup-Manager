@@ -36,11 +36,11 @@
                                  AutomationProperties.Name="Navigate to Settings">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <Path Stroke="{Binding $parent[RadioButton].Foreground}"
-                                  StrokeThickness="2.75"
+                                  StrokeThickness="1.75"
                                   StrokeLineCap="Round"
                                   StrokeJoin="Round"
                                   Fill="Transparent"
-                                  Width="17" Height="17"
+                                  Width="20" Height="20" Margin="-1.5,0"
                                   Stretch="Uniform"
                                   Data="{StaticResource IconSettings}" />
                             <TextBlock Text="{x:Static strings:Strings.NavSettings}" VerticalAlignment="Center" />
@@ -328,8 +328,8 @@
                                 Command="{Binding NavigateToSettingsCommand}"
                                 AutomationProperties.Name="{x:Static strings:Strings.TopBarSettings}">
                             <Path Stroke="{DynamicResource OnSurfaceVariantBrush}"
-                                  StrokeThickness="2.75" StrokeLineCap="Round" StrokeJoin="Round"
-                                  Fill="Transparent" Width="17" Height="17" Stretch="Uniform"
+                                  StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Fill="Transparent" Width="20" Height="20" Stretch="Uniform"
                                   Data="{StaticResource IconGear}" />
                         </Button>
 

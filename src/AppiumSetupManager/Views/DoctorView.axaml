@@ -23,7 +23,7 @@
                                VerticalAlignment="Center"
                                Margin="0,0,14,0" />
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Classes="body-md" FontWeight="SemiBold" Text="{Binding Name}" />
+                        <TextBlock Classes="body-md" Text="{Binding Name}" />
                         <TextBlock Classes="body-sm muted"
                                    Text="{Binding Description}"
                                    TextWrapping="Wrap" />
@@ -62,7 +62,7 @@
                                    Text="{Binding Group, Converter={x:Static converters:ToUpperConverter.Instance}}" />
                     </Grid>
 
-                    <TextBlock Classes="body-md" FontWeight="SemiBold" Text="{Binding Name}" />
+                    <TextBlock Classes="body-md" Text="{Binding Name}" />
 
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="body-sm muted" Text="{x:Static strings:Strings.DoctorRootCausePrefix}" />

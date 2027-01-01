@@ -14,6 +14,8 @@ namespace AppiumSetupManager.ViewModels;
 /// whether it's up to date or has an update available (a live npm registry check when the component
 /// has a known npm package, otherwise DetectionService's own baseline floor classification).
 /// </summary>
+// No ConfigureAwait(false) in view models: what follows an await touches buttons and lists, and doing that
+// off the UI thread ends the app.
 public partial class UpdatesViewModel : ObservableObject, IDisposable
 {
     // The only catalog entries that ever become a card on this screen. Xcode, Xcode CLI Tools,
@@ -52,7 +54,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string SubtitleText => AvailableCount > 0
         ? string.Format(Strings.UpdatesSubtitleAvailableFormat, AvailableCount)
-        : Strings.UpdatesSubtitleAllUpToDate;
+        : Cards.All(c => c.IsLatestKnown) ? Strings.UpdatesSubtitleAllUpToDate : Strings.UpdatesSubtitleSomeNotChecked;
 
     private bool CanUpdateAll() => !IsUpdatingAll && HasUpdatesAvailable;
 
@@ -65,6 +67,15 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
         _ = LoadAsync();
     }
 
+    /// <summary>Reloads unless an update is running. Returns whether it did.</summary>
+    public bool TryRefresh()
+    {
+        if (IsUpdatingAll || Cards.Any(c => c.IsUpdating))
+            return false;
+        _ = LoadAsync();
+        return true;
+    }
+
     private async Task LoadAsync()
     {
         _loadCts.Cancel();
@@ -74,7 +85,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
         IsLoading = true;
         try
         {
-            var scan = await _detection.ScanAllAsync(ct).ConfigureAwait(false);
+            var scan = await _detection.ScanAllAsync(ct);
 
             // Resolve each eligible catalog entry to its matching ComponentStatus (alias-aware —
             // "JDK 21" is reported by DetectionService as "JDK", "Android SDK" as "ADB"). An entry
@@ -111,7 +122,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
                 : new Dictionary<string, Task<string?>>();
 
             if (npmTasks.Count > 0)
-                await Task.WhenAll(npmTasks.Values).ConfigureAwait(false);
+                await Task.WhenAll(npmTasks.Values);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -148,7 +159,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
             await DrainUpdateAsync([card.CatalogName], new Dictionary<string, UpdateCardViewModel>(StringComparer.Ordinal)
             {
                 [card.CatalogName] = card,
-            }).ConfigureAwait(false);
+            });
         }
         finally
         {
@@ -177,7 +188,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
                 .Where(c => c.CatalogName is not null)
                 .ToDictionary(c => c.CatalogName!, c => c, StringComparer.Ordinal);
 
-            await DrainUpdateAsync(names, cardsByCatalogName).ConfigureAwait(false);
+            await DrainUpdateAsync(names, cardsByCatalogName);
         }
         finally
         {
@@ -204,7 +215,7 @@ public partial class UpdatesViewModel : ObservableObject, IDisposable
 
         try
         {
-            await foreach (var step in _installer.UpdateSelectedAsync(catalogNames, ct).ConfigureAwait(false))
+            await foreach (var step in _installer.UpdateSelectedAsync(catalogNames, ct))
             {
                 if (step.State != InstallStepState.Failed)
                     continue;

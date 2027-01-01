@@ -31,10 +31,15 @@
                                    Foreground="{DynamicResource SecondaryBrush}"
                                    Text="{x:Static strings:Strings.DashboardHeroKicker}" />
                         <TextBlock Classes="headline-md"
-                                   Text="{Binding EnvironmentHealthPercent, StringFormat={x:Static strings:Strings.DashboardHeroHeadlineFormat}}" />
+                                   Text="{Binding EnvironmentHealthPercent, StringFormat={x:Static strings:Strings.DashboardHeroHeadlineFormat}}"
+                                   IsVisible="{Binding !HasHealthResult}" />
+                        <TextBlock Classes="headline-md"
+                                   Text="{Binding EnvironmentHealthPercent, StringFormat={x:Static strings:Strings.DashboardHeroHeadlineFormat}}"
+                                   Foreground="{Binding EnvironmentHealthPercent, Converter={x:Static converters:PercentToBrushConverter.Instance}}"
+                                   IsVisible="{Binding HasHealthResult}" />
                         <TextBlock Classes="body-sm muted" Text="{Binding EnvironmentHealthSubtext}" TextWrapping="Wrap" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0" IsVisible="{Binding HasMissing}">
                             <Button Classes="primary"
                                     Command="{Binding QuickInstallCommand}"
                                     IsEnabled="{Binding !IsQuickInstalling}"
@@ -80,7 +85,7 @@
                                 Orientation="Horizontal"
                                 Spacing="18"
                                 VerticalAlignment="Center">
-                        <TextBlock Classes="body-sm" FontWeight="SemiBold" Text="{Binding PlatformName}" />
+                        <TextBlock Classes="body-sm" Text="{Binding PlatformName}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Classes="body-sm muted" Text="{x:Static strings:Strings.DashboardArchitecture}" />
                             <TextBlock Classes="mono" Text="{Binding PlatformArchitecture}" />
@@ -123,7 +128,7 @@
                                     Margin="0,0,12,12">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Classes="body-md" FontWeight="SemiBold" Text="{Binding Name}" />
+                                        <TextBlock Grid.Column="0" Classes="body-md" Text="{Binding Name}" />
                                         <Border Grid.Column="1"
                                                 Classes="pill"
                                                 Background="{Binding State, Converter={x:Static converters:DetectionStateToPillBackgroundConverter.Instance}}">
@@ -150,16 +155,11 @@
                                                IsVisible="{Binding InstallPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
-                                        <!-- Presentation-only affordances with no backing command yet — kept
-                                             visibly disabled rather than fabricating fake handlers. -->
                                         <Button Classes="ghosticon"
                                                 Content="{x:Static strings:Strings.DashboardOpenFolder}"
-                                                IsEnabled="False"
+                                                Command="{Binding OpenFolderCommand}"
+                                                IsVisible="{Binding InstallPath, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                 AutomationProperties.Name="{x:Static strings:Strings.DashboardOpenFolder}" />
-                                        <Button Classes="ghosticon"
-                                                Content="{x:Static strings:Strings.DashboardRepair}"
-                                                IsEnabled="False"
-                                                AutomationProperties.Name="{x:Static strings:Strings.DashboardRepair}" />
                                         <Button Classes="secondary"
                                                 Command="{Binding InstallCommand}"
                                                 IsVisible="{Binding IsInstallable}"
@@ -181,7 +181,7 @@
             <!-- ================= Environment Variables summary ================= -->
             <Border Classes="card">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="body-md" FontWeight="SemiBold"
+                    <TextBlock Classes="body-md"
                                Text="{x:Static strings:Strings.DashboardEnvVarsSummaryTitle}" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
 

@@ -113,8 +113,7 @@ Check the [existing issues](../../issues) first in case it's already been raised
 
 - Velopack-based installers with in-app updates (CI zips exist today).
 - macOS code signing + notarization.
-- Desktop notifications for install/repair completion and failure (the Settings
-  toggles for these are already persisted).
+- Desktop notifications outside the app window (inside it, they already appear).
 - Cleanup snapshots — a grace period to undo a storage cleanup.
 - Localization (every user-facing string already lives in resource constants).
 
@@ -138,7 +137,7 @@ dotnet run --project src/AppiumSetupManager/AppiumSetupManager.csproj
 ### Tests
 
 ```bash
-dotnet test    # 143 tests: services, stores, platform logic — all runnable offline
+dotnet test    # 181 tests: services, stores, platform logic — all runnable offline
 ```
 
 ### Publish a self-contained binary

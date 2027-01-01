@@ -35,7 +35,7 @@ public class InstallerServiceTests
     private static ICommandRunner DefaultRunner()
     {
         var r = Substitute.For<ICommandRunner>();
-        r.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        r.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
          .Returns(new CommandResult("cmd", 0, "", "", false));
         return r;
     }
@@ -70,14 +70,23 @@ public class InstallerServiceTests
         IPlatformAdapter? platform = null,
         IEnvironmentVariableManager? envManager = null,
         IDetectionService? detection = null,
-        IHistoryService? history = null)
+        IHistoryService? history = null,
+        ILicensePrompt? license = null)
     {
         return new InstallerService(
             runner    ?? DefaultRunner(),
             platform  ?? MacPlatform(),
             envManager ?? DefaultEnvManager(),
             detection ?? MockDetection(),
-            history   ?? DefaultHistory());
+            history   ?? DefaultHistory(),
+            license   ?? License(accepted: true));
+    }
+
+    private static ILicensePrompt License(bool accepted)
+    {
+        var l = Substitute.For<ILicensePrompt>();
+        l.ConfirmAndroidSdkLicenseAsync(Arg.Any<CancellationToken>()).Returns(accepted);
+        return l;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -108,7 +117,7 @@ public class InstallerServiceTests
                  .Which.State.Should().Be(InstallStepState.Skipped);
 
         // No RunAsync call for brew/node since it was skipped.
-        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("node")), Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("node")), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -121,7 +130,7 @@ public class InstallerServiceTests
         var sut = CreateService(runner: runner, detection: detection);
         await CollectAsync(sut.InstallAllAsync());
 
-        await runner.Received(1).RunAsync("brew", "install node", Arg.Any<CancellationToken>());
+        await runner.Received(1).RunAsync("brew", "install node", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -194,8 +203,8 @@ public class InstallerServiceTests
         steps.Where(s => s.ComponentName == "Android SDK").Should().ContainSingle()
              .Which.State.Should().Be(InstallStepState.Skipped);
 
-        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("temurin")), Arg.Any<CancellationToken>());
-        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("android-commandlinetools")), Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("temurin")), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().RunAsync("brew", Arg.Is<string>(a => a.Contains("android-commandlinetools")), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -232,7 +241,7 @@ public class InstallerServiceTests
     {
         var runner = DefaultRunner();
         // Make Appium installation fail.
-        runner.RunAsync("npm", "install -g appium", Arg.Any<CancellationToken>())
+        runner.RunAsync("npm", "install -g appium", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
               .Returns(new CommandResult("npm install -g appium", 1, "", "npm error: permission denied", false));
 
         var detection = MockDetection(
@@ -258,7 +267,7 @@ public class InstallerServiceTests
 
         // Cancel after first Running step is emitted.
         // We achieve this by cancelling inside the RunAsync mock after the first call.
-        runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
               .Returns(callInfo =>
               {
                   runAsyncCallCount++;
@@ -310,7 +319,7 @@ public class InstallerServiceTests
     public async Task InstallAll_Timeout_EmitsFailed()
     {
         var runner = DefaultRunner();
-        runner.RunAsync("npm", "install -g appium", Arg.Any<CancellationToken>())
+        runner.RunAsync("npm", "install -g appium", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
               .Returns(new CommandResult("npm install -g appium", -1, "", "Timed out.", TimedOut: true));
 
         var detection = MockDetection(("Appium", DetectionState.NotFound));
@@ -324,6 +333,17 @@ public class InstallerServiceTests
     }
 
     [Fact]
+    public async Task InstallSelected_UsesTenMinuteTimeout_NotTheShortProbeDefault()
+    {
+        var runner = DefaultRunner();
+        var sut = CreateService(runner: runner, detection: MockDetection(("Appium", DetectionState.NotFound)));
+
+        await CollectAsync(sut.InstallSelectedAsync(new[] { "Appium" }));
+
+        await runner.Received(1).RunAsync("npm", "install -g appium", TimeSpan.FromMinutes(10), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task InstallSelected_FiltersToNamedComponent()
     {
         var detection = MockDetection(("Appium", DetectionState.NotFound));
@@ -333,6 +353,207 @@ public class InstallerServiceTests
 
         var names = steps.Select(s => s.ComponentName).Distinct().ToList();
         names.Should().ContainSingle().Which.Should().Be("Appium");
+    }
+
+    // ── Windows JAVA_HOME / Android SDK ───────────────────────────────────────
+
+    private static IDetectionService ScanOf(params (string Name, DetectionState State)[] items)
+    {
+        var d = Substitute.For<IDetectionService>();
+        d.ScanAllAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ComponentStatus>>(
+            items.Select(i => new ComponentStatus(i.Name, i.State, null, null, null, null)).ToList()));
+        return d;
+    }
+
+    [Fact]
+    public async Task Windows_JavaFoundButJavaHomeMissing_UsesExistingJdkWithoutInstalling()
+    {
+        var runner = DefaultRunner();
+        var env = DefaultEnvManager();
+        env.TryConfigureJavaHomeAsync(Arg.Any<CancellationToken>()).Returns(@"C:\Program Files\Java\jdk-21");
+        var sut = CreateService(runner, WindowsPlatform(), env, ScanOf(("JDK", DetectionState.Found), ("JAVA_HOME", DetectionState.NotFound)));
+
+        var steps = await CollectAsync(sut.InstallSelectedAsync(["JDK 21"]));
+
+        steps.Should().ContainSingle().Which.State.Should().Be(InstallStepState.Done);
+        await runner.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default(TimeSpan), default);
+    }
+
+    [Fact]
+    public async Task Windows_JavaHomeMissingAndNoJdkOnDisk_InstallsInsteadOfSilentlySkipping()
+    {
+        var runner = DefaultRunner();
+        var env = DefaultEnvManager();
+        env.TryConfigureJavaHomeAsync(Arg.Any<CancellationToken>()).Returns((string?)null);
+        var sut = CreateService(runner, WindowsPlatform(), env, ScanOf(("JDK", DetectionState.Found), ("JAVA_HOME", DetectionState.NotFound)));
+
+        await CollectAsync(sut.InstallSelectedAsync(["JDK 21"]));
+
+        await runner.Received(1).RunAsync("winget", Arg.Is<string>(a => a.Contains("Temurin.21")), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(null, InstallStepState.Failed)]
+    [InlineData(@"C:\sdk", InstallStepState.Done)]
+    public async Task Windows_AndroidSdk_IsDoneOnlyWhenSdkIsReallyThere(string? configuredSdk, InstallStepState expected)
+    {
+        var runner = DefaultRunner();
+        var env = DefaultEnvManager();
+        env.TryConfigureAndroidHomeAsync(Arg.Any<CancellationToken>()).Returns(configuredSdk);
+        var platform = WindowsPlatform();
+        platform.DefaultAndroidSdkPath.Returns(@"C:\Users\O'Brien\Sdk");
+        var sut = CreateService(runner, platform, env, ScanOf(("ADB", DetectionState.NotFound)));
+
+        var steps = await CollectAsync(sut.InstallSelectedAsync(["Android SDK"]));
+
+        steps[^1].State.Should().Be(expected);
+        await env.DidNotReceiveWithAnyArgs().SetUserAsync(default!, default!, default);
+        await runner.Received(1).RunAsync("powershell", Arg.Is<string>(a => a.Contains(@"'C:\Users\O''Brien\Sdk'") && !a.Contains("{sdk}")),
+            Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("", "No package found matching input criteria.", 1, InstallStepState.Failed, "No package found matching input criteria.")]
+    [InlineData("", "  \u2588\u2588\u2592  10 MB / 50 MB\r\nInstaller failed", 1, InstallStepState.Failed, "Installer failed")]
+    [InlineData("real reason", "noise", 1, InstallStepState.Failed, "real reason")]
+    [InlineData("", "", 5, InstallStepState.Failed, "The command failed with exit code 5 (0x00000005) and gave no reason")]
+    [InlineData("", "No available upgrade found.", unchecked((int)0x8A15002B), InstallStepState.Done, null)]
+    public async Task Winget_ResultIsExplained(string stdErr, string stdOut, int exitCode, InstallStepState expected, string? message)
+    {
+        var runner = Substitute.For<ICommandRunner>();
+        runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+              .Returns(new CommandResult("winget", exitCode, stdOut, stdErr, false));
+        var sut = CreateService(runner, WindowsPlatform(), detection: MockDetection(("Node.js", DetectionState.NotFound)));
+
+        var steps = await CollectAsync(sut.InstallSelectedAsync(["Node.js"]));
+
+        steps[^1].State.Should().Be(expected);
+        steps[^1].ErrorMessage.Should().Be(message);
+    }
+
+    [Fact]
+    public void WindowsWingetCommands_CanRunUnattended()
+    {
+        var commands = InstallCatalog.All.Select(e => e.WindowsCommand).Where(c => c?.StartsWith("winget") == true).ToList();
+
+        commands.Should().HaveCount(2).And.OnlyContain(c => c!.Contains("--accept-package-agreements") &&
+            c.Contains("--accept-source-agreements") && c.Contains("--disable-interactivity"));
+    }
+
+    [Theory]
+    [InlineData("npm", "npm", "install -g npm@latest")]
+    [InlineData("UiAutomator2 Driver", "appium", "driver update uiautomator2")]
+    [InlineData("Appium", "npm", "install -g appium")]
+    public async Task Update_RunsACommandThatReallyUpdates(string component, string exe, string arguments)
+    {
+        var runner = DefaultRunner();
+
+        var steps = await CollectAsync(CreateService(runner, WindowsPlatform()).UpdateSelectedAsync([component]));
+
+        steps[^1].State.Should().Be(InstallStepState.Done);
+        await runner.Received(1).RunAsync(exe, arguments, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task InstallsStartedTogether_RunOneAfterTheOther()
+    {
+        int running = 0, most = 0;
+        var runner = Substitute.For<ICommandRunner>();
+        runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            most = Math.Max(most, Interlocked.Increment(ref running));
+            await Task.Delay(100);
+            Interlocked.Decrement(ref running);
+            return new CommandResult("cmd", 0, "", "", false);
+        });
+        var env = DefaultEnvManager();
+        var sut = CreateService(runner, WindowsPlatform(), env,
+            MockDetection(("Appium", DetectionState.NotFound), ("UiAutomator2 Driver", DetectionState.NotFound)));
+
+        await Task.WhenAll(
+            Task.Run(() => CollectAsync(sut.InstallSelectedAsync(["Appium"]))),
+            Task.Run(() => CollectAsync(sut.InstallSelectedAsync(["UiAutomator2 Driver"]))));
+
+        most.Should().Be(1);
+        env.Received(4).RefreshFromSystem(); // before each run, and after each successful install
+    }
+
+    [Fact]
+    public async Task Windows_AndroidSdk_LicenceDeclined_RunsNothing()
+    {
+        var runner = DefaultRunner();
+        var sut = CreateService(runner, WindowsPlatform(), detection: ScanOf(("ADB", DetectionState.NotFound)), license: License(accepted: false));
+
+        var steps = await CollectAsync(sut.InstallSelectedAsync(["Android SDK"]));
+
+        steps.Should().ContainSingle().Which.State.Should().Be(InstallStepState.Failed);
+        steps[0].ErrorMessage.Should().Contain("licence was not accepted");
+        runner.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null, InstallStepState.Failed)]
+    [InlineData(@"C:\Inspector\Appium Inspector.exe", InstallStepState.Done)]
+    public async Task Windows_AppiumInspector_ComesFromGitHub_AndIsDoneOnlyWhenFound(string? exe, InstallStepState expected)
+    {
+        var runner = DefaultRunner();
+        var platform = WindowsPlatform();
+        platform.LocateAppiumInspector().Returns(exe);
+        var license = License(accepted: true);
+        var sut = CreateService(runner, platform, detection: ScanOf(("Appium Inspector", DetectionState.NotFound)), license: license);
+
+        var steps = await CollectAsync(sut.InstallSelectedAsync(["Appium Inspector"]));
+
+        steps[^1].State.Should().Be(expected);
+        license.ReceivedCalls().Should().BeEmpty("only the Android SDK needs it");
+        await runner.Received(1).RunAsync("powershell",
+            Arg.Is<string>(a => a.Contains("github.com/appium/appium-inspector/releases/latest") && a.Count(c => c == '"') == 2),
+            Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Runs the real Windows SDK script against a stand-in sdkmanager.bat (nothing is downloaded).
+    /// Regression: "build-tools;36.0.0" was split at the semicolon and silently never installed.
+    /// </summary>
+    [Theory]
+    [InlineData(true, InstallStepState.Done)]
+    [InlineData(false, InstallStepState.Failed)]
+    public async Task Windows_AndroidSdkScript_PassesPackagesIntact_AndFailsWhenOneIsMissing(bool installsBuildTools, InstallStepState expected)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var sdk = Path.Combine(Path.GetTempPath(), $"asm sdk {Guid.NewGuid():N}");
+        try
+        {
+            var bin = Directory.CreateDirectory(Path.Combine(sdk, "cmdline-tools", "latest", "bin")).FullName;
+            foreach (var file in new[] { @"platform-tools\adb.exe", @"emulator\emulator.exe" })
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(sdk, file))!);
+                File.WriteAllText(Path.Combine(sdk, file), "");
+            }
+            if (installsBuildTools)
+                Directory.CreateDirectory(Path.Combine(sdk, "build-tools", "36.0.0"));
+            File.WriteAllText(Path.Combine(bin, "sdkmanager.bat"),
+                "@echo off\r\n:next\r\nif \"%~1\"==\"\" exit /b 0\r\n>>\"%~dp0args.txt\" echo %~1\r\nshift /1\r\ngoto next\r\n");
+
+            var env = DefaultEnvManager();
+            env.TryConfigureAndroidHomeAsync(Arg.Any<CancellationToken>()).Returns(sdk);
+            var platform = WindowsPlatform();
+            platform.DefaultAndroidSdkPath.Returns(sdk);
+            var sut = CreateService(new CommandRunner(Substitute.For<ILogService>()), platform, env, ScanOf(("ADB", DetectionState.NotFound)));
+
+            var steps = await CollectAsync(sut.InstallSelectedAsync(["Android SDK"]));
+
+            File.ReadAllLines(Path.Combine(bin, "args.txt")).Should().Equal($"--sdk_root={sdk}", "platform-tools", "emulator", "build-tools;36.0.0");
+            steps[^1].State.Should().Be(expected, steps[^1].ErrorMessage);
+            if (!installsBuildTools)
+                steps[^1].ErrorMessage.Should().Contain(@"build-tools\36.0.0");
+        }
+        finally
+        {
+            Directory.Delete(sdk, recursive: true);
+        }
     }
 
     // ── UpdateSelectedAsync vs InstallSelectedAsync skip-logic contrast ────────
@@ -356,7 +577,7 @@ public class InstallerServiceTests
         var steps = await CollectAsync(sut.InstallSelectedAsync(new[] { "Appium" }));
 
         steps.Should().ContainSingle().Which.State.Should().Be(InstallStepState.Skipped);
-        await runner.DidNotReceive().RunAsync("npm", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().RunAsync("npm", Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -370,7 +591,7 @@ public class InstallerServiceTests
 
         steps.Should().NotContain(s => s.State == InstallStepState.Skipped);
         steps.Should().Contain(s => s.ComponentName == "Appium" && s.State == InstallStepState.Done);
-        await runner.Received(1).RunAsync("npm", "install -g appium", Arg.Any<CancellationToken>());
+        await runner.Received(1).RunAsync("npm", "install -g appium", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============================================================
-         Global window / text defaults (Organic sage — Figtree body / Caprasimo headings)
+         Global window / text defaults (plain black and white, Inter)
          FontFamily & Foreground are inherited down the visual tree.
          ============================================================ -->
     <Style Selector="Window">
@@ -18,19 +18,16 @@
     <Style Selector="TextBlock.headline-lg">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeHeadlineLg}" />
-        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
     </Style>
     <Style Selector="TextBlock.headline-md">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeHeadlineMd}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
     </Style>
     <Style Selector="TextBlock.headline-sm">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeHeadlineSm}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
     </Style>
     <Style Selector="TextBlock.body-md">
@@ -46,7 +43,6 @@
     <Style Selector="TextBlock.label-caps">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeLabelCaps}" />
-        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
     </Style>
     <Style Selector="TextBlock.muted">
@@ -64,7 +60,7 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="28" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="16" />
         <Setter Property="Transitions">
             <Transitions>
@@ -112,7 +108,6 @@
     <Style Selector="Border.tag-outline > TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeLabelCaps}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <!-- Status dot -->
@@ -124,7 +119,7 @@
     </Style>
 
     <!-- ============================================================
-         Buttons — primary (Action Azure)
+         Buttons — primary (solid black or white)
          ============================================================ -->
     <Style Selector="Button.primary">
         <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
@@ -132,7 +127,6 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="Padding" Value="16,8" />
-        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeBodySm}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
@@ -296,7 +290,7 @@
     </Style>
 
     <!-- ============================================================
-         Progress bar (azure)
+         Progress bar
          ============================================================ -->
     <Style Selector="ProgressBar">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryContainerBrush}" />

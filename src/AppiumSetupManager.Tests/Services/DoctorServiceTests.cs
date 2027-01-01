@@ -231,6 +231,8 @@ public class DoctorServiceTests
         // Simplest possible setup: every RunAsync call returns a 2.5.0 success result.
         runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
               .Returns(Task.FromResult(OkResult(stdOut: "2.5.0")));
+        runner.RunAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+              .Returns(Task.FromResult(OkResult()));
 
         var sut = CreateService(runner, MacPlatform());
 
@@ -238,6 +240,51 @@ public class DoctorServiceTests
 
         result.Name.Should().Be("Appium");
         result.Result.Should().Be(CheckResult.Pass);
-        await runner.Received(1).RunAsync("npm", "install -g appium", Arg.Any<CancellationToken>());
+        await runner.Received(1).RunAsync("npm", "install -g appium", TimeSpan.FromMinutes(10), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FixAndRecheck_DriverInstalledMeanwhile_DoesNotInstallItAgain()
+    {
+        var runner = CreateDefaultRunner();
+        runner.RunAsync("appium", "driver list --installed", Arg.Any<CancellationToken>()).Returns(OkResult("uiautomator2"));
+
+        var result = await CreateService(runner, NonMacPlatform()).FixAndRecheckAsync("UiAutomator2 Driver");
+
+        result.Result.Should().Be(CheckResult.Pass);
+        await runner.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default(TimeSpan), default);
+    }
+
+    [Theory]
+    [InlineData(true, "2.5.0", "Repaired Appium")]
+    [InlineData(false, "2.5.0", "Failed to repair Appium")]
+    [InlineData(true, "", "Failed to repair Appium")]
+    public async Task FixAndRecheck_HistoryTitle_SaysWhetherTheRepairWorked(bool commandWorked, string versionAfter, string expectedTitle)
+    {
+        var runner = CreateDefaultRunner();
+        runner.RunAsync("appium", "--version", Arg.Any<CancellationToken>())
+              .Returns(versionAfter.Length > 0 ? OkResult(versionAfter) : FailResult());
+        runner.RunAsync("npm", Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+              .Returns(commandWorked ? OkResult() : FailResult("npm error"));
+        var history = Substitute.For<IHistoryService>();
+
+        await CreateService(runner, NonMacPlatform(), history).FixAndRecheckAsync("Appium");
+
+        await history.Received(1).RecordAsync(HistoryEntryType.Repair, expectedTitle, Arg.Any<string?>(), null, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(null, CheckResult.Fail)]
+    [InlineData(@"D:\Tools\Appium Inspector\Appium Inspector.exe", CheckResult.Pass)]
+    public async Task CheckAppiumInspector_Windows_UsesTheWindowsLocation(string? exe, CheckResult expected)
+    {
+        var platform = Substitute.For<IPlatformAdapter>();
+        platform.IsWindows.Returns(true);
+        platform.HomeDirectory.Returns(@"C:\Users\test");
+        platform.LocateAppiumInspector().Returns(exe);
+
+        var checks = await CreateService(platform: platform).RunChecksAsync();
+
+        checks.Single(c => c.Name == "Appium Inspector").Result.Should().Be(expected);
     }
 }

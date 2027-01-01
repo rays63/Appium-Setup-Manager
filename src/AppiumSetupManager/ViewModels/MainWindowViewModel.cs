@@ -68,8 +68,8 @@ public partial class MainWindowViewModel : ObservableObject
         installViewModel.InstallCompleted += () =>
             Dispatcher.UIThread.Post(() =>
             {
-                CurrentView = _doctor;
-                ActiveNav   = "Doctor";
+                // The checks shown were made before this install.
+                RunDoctorShortcut();
             });
 
         // Dashboard's hero "Advanced Install" CTA has no navigation concept of its own — navigation
@@ -77,72 +77,116 @@ public partial class MainWindowViewModel : ObservableObject
         _dashboard.AdvancedInstallRequested += () =>
             Dispatcher.UIThread.Post(() =>
             {
-                CurrentView = _install;
-                ActiveNav   = "Install";
+                NavigateToInstall();
             });
+    }
+
+    // Screens whose contents may have changed since they were last loaded.
+    private readonly HashSet<string> _stale = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// ActiveNav alone decides what is shown, however it was set: by a command, or by the sidebar's own
+    /// selection (which is all that keyboards and screen readers change).
+    /// </summary>
+    partial void OnActiveNavChanged(string value)
+    {
+        CurrentView = value switch
+        {
+            "Install"     => _install,
+            "Doctor"      => _doctor,
+            "Storage"     => _storage,
+            "Environment" => _environment,
+            "Updates"     => _updates,
+            "History"     => _history,
+            "Logs"        => _logs,
+            "Settings"    => _settings,
+            _             => _dashboard,
+        };
+
+        RefreshIfStale(value);
+    }
+
+    /// <summary>
+    /// Call on the UI thread after an install, repair or environment change. Updates the open screen,
+    /// and every other screen the next time it is opened.
+    /// </summary>
+    public void OnSomethingChanged()
+    {
+        _stale.UnionWith(["Dashboard", "Install", "Doctor", "Environment", "Updates", "History"]);
+        RefreshIfStale(ActiveNav);
+    }
+
+    private void RefreshIfStale(string screen)
+    {
+        if (!_stale.Contains(screen))
+            return;
+
+        // A screen that is busy, or being edited, says no and stays marked.
+        var refreshed = screen switch
+        {
+            "Dashboard"   => _dashboard.TryRefresh(),
+            "Install"     => _install.TryRefresh(),
+            "Doctor"      => _doctor.TryRefresh(),
+            "Environment" => _environment.TryRefresh(),
+            "Updates"     => _updates.TryRefresh(),
+            _             => _history.TryRefresh(),
+        };
+        if (refreshed)
+            _stale.Remove(screen);
     }
 
     [RelayCommand]
     private void NavigateToDashboard()
     {
-        CurrentView = _dashboard;
-        ActiveNav   = "Dashboard";
+        ActiveNav = "Dashboard";
     }
 
     [RelayCommand]
     private void NavigateToInstall()
     {
-        CurrentView = _install;
-        ActiveNav   = "Install";
+        ActiveNav = "Install";
     }
 
     [RelayCommand]
     private void NavigateToDoctor()
     {
-        CurrentView = _doctor;
-        ActiveNav   = "Doctor";
+        ActiveNav = "Doctor";
     }
 
     [RelayCommand]
     private void NavigateToStorage()
     {
-        CurrentView = _storage;
-        ActiveNav   = "Storage";
+        ActiveNav = "Storage";
     }
 
     [RelayCommand]
     private void NavigateToEnvironment()
     {
-        CurrentView = _environment;
-        ActiveNav   = "Environment";
+        ActiveNav = "Environment";
     }
 
     [RelayCommand]
     private void NavigateToUpdates()
     {
-        CurrentView = _updates;
-        ActiveNav   = "Updates";
+        ActiveNav = "Updates";
     }
 
     [RelayCommand]
     private void NavigateToHistory()
     {
-        CurrentView = _history;
-        ActiveNav   = "History";
+        ActiveNav = "History";
     }
 
     [RelayCommand]
     private void NavigateToLogs()
     {
-        CurrentView = _logs;
-        ActiveNav   = "Logs";
+        ActiveNav = "Logs";
     }
 
     [RelayCommand]
     private void NavigateToSettings()
     {
-        CurrentView = _settings;
-        ActiveNav   = "Settings";
+        ActiveNav = "Settings";
     }
 
     [RelayCommand]

@@ -13,6 +13,12 @@ public interface IPlatformAdapter
     string DefaultAndroidSdkPath { get; }
     string DefaultJdkSearchPath { get; }
 
+    /// <summary>Further places a JDK may already live, searched after <see cref="DefaultJdkSearchPath"/>.</summary>
+    IReadOnlyList<string> AdditionalJdkSearchPaths => [];
+
     string PackageManagerInstallCommand(string packageName);
     string? LocateExecutable(string name);
+
+    /// <summary>Windows only: full path of Appium Inspector's executable, or null if it isn't installed.</summary>
+    string? LocateAppiumInspector() => null;
 }

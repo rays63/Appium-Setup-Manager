@@ -4,5 +4,9 @@ namespace AppiumSetupManager.Views;
 
 public partial class LogsView : UserControl
 {
-    public LogsView() => InitializeComponent();
+    public LogsView()
+    {
+        InitializeComponent();
+        LogScroll.FollowEnd(LogScrollViewer);
+    }
 }
