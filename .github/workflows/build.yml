@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 jobs:
@@ -69,8 +69,67 @@ jobs:
           ${{ steps.version.outputs.prop }}
           -o publish/${{ matrix.name }}
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Build macOS installer (.dmg)
+        if: runner.os == 'macOS'
+        run: |
+          DMG="AppiumSetupManager-${{ steps.version.outputs.number }}-${{ matrix.name }}.dmg"
+          mkdir dmg
+          scripts/make-macos-bundle.sh "publish/${{ matrix.name }}" dmg "${{ steps.version.outputs.number }}"
+          ln -s /Applications dmg/Applications
+          # hdiutil sometimes fails with "Resource busy" on hosted runners.
+          for attempt in 1 2 3; do
+            hdiutil create -volname "Appium Setup Manager" -srcfolder dmg -format UDZO -ov "$DMG" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
+          echo "INSTALLER=$DMG" >> "$GITHUB_ENV"
+
+      - name: Check macOS installer
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach "$INSTALLER" -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/Appium Setup Manager.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          APP="/Applications/Appium Setup Manager.app"
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          # The runner is Apple Silicon, so only that build is opened.
+          if [ "${{ matrix.rid }}" = "osx-arm64" ]; then
+            open "$APP"
+            sleep 15
+            pgrep -x AppiumSetupManager
+            pkill -x AppiumSetupManager
+          fi
+
+      - name: Build Linux installer (.deb)
+        if: runner.os == 'Linux'
+        run: |
+          DEB="AppiumSetupManager-${{ steps.version.outputs.number }}-${{ matrix.name }}.deb"
+          scripts/make-linux-deb.sh "publish/${{ matrix.name }}" "${{ steps.version.outputs.number }}" "$DEB"
+          echo "INSTALLER=$DEB" >> "$GITHUB_ENV"
+
+      - name: Check Linux installer
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb "./$INSTALLER"
+          # Still running after 15 seconds (exit code 124) means the app opened.
+          code=0
+          xvfb-run -a timeout 15 appium-setup-manager || code=$?
+          [ "$code" -eq 124 ]
+          sudo apt-get remove -y appium-setup-manager
+
+      - name: Upload installer
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.INSTALLER }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload Windows build
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
         with:
           name: AppiumSetupManager-${{ matrix.name }}
           path: publish/${{ matrix.name }}
@@ -84,22 +143,26 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
-      - name: Zip each platform build
+      - name: Collect installers and zip the Windows builds
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          mkdir release
+          find artifacts -type f \( -name '*.dmg' -o -name '*.deb' \) -exec cp {} release/ \;
           cd artifacts
-          for dir in */; do
-            name="${dir%/}"
-            zip -r "../${name}-${VERSION}.zip" "$dir"
+          for name in AppiumSetupManager-windows-*; do
+            zip -r "../release/${name}-${VERSION}.zip" "$name"
           done
           cd ..
+          ls -l release
+          # 2 dmg, 1 deb, 2 zip: never publish a release with something missing.
+          [ "$(find release -type f | wc -l)" -eq 5 ]
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: '*.zip'
+          files: 'release/*'
           generate_release_notes: true

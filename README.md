@@ -83,22 +83,31 @@ are hidden entirely on other platforms — not shown disabled.
 
 ## Download & run
 
-Tagged releases are built by CI for **win-x64, win-arm64, osx-x64, osx-arm64 and
-linux-x64** and attached to the [**Releases**](../../releases) page as self-contained
-zips — no .NET installation required to run them.
+Tagged releases are built by CI and attached to the [**Releases**](../../releases)
+page. No .NET installation is required to run them.
+
+| OS | File |
+|---|---|
+| Windows | `windows-x64` or `windows-arm64` `.zip` |
+| macOS, Apple Silicon (M1 and later) | `macos-arm64.dmg` |
+| macOS, Intel | `macos-x64.dmg` |
+| Ubuntu 22.04+ / Debian 12+ | `linux-x64.deb` |
 
 - **Windows** — unzip and run `AppiumSetupManager.exe`.
-- **macOS** — builds aren't signed/notarized yet, so clear the quarantine flag once:
+- **macOS** — open the `.dmg` and drag the app to **Applications**. Builds aren't
+  notarized by Apple yet, so macOS blocks the first launch. Allow it in **System Settings →
+  Privacy & Security → Open Anyway**, or run:
 
   ```bash
-  xattr -cr AppiumSetupManager
-  chmod +x AppiumSetupManager
-  ./AppiumSetupManager
+  xattr -cr "/Applications/Appium Setup Manager.app"
   ```
 
-  Or build the proper `.app` bundle from source (see below) for a Dock icon and
-  Finder-friendly launch.
-- **Linux** — unzip, then `chmod +x AppiumSetupManager && ./AppiumSetupManager`.
+- **Linux** — open the `.deb`, or install it from a terminal, then start the app from your
+  applications menu:
+
+  ```bash
+  sudo apt install ./AppiumSetupManager-*-linux-x64.deb
+  ```
 
 ## Feature requests & bugs
 
@@ -111,7 +120,7 @@ Check the [existing issues](../../issues) first in case it's already been raised
 
 ## Roadmap
 
-- Velopack-based installers with in-app updates (CI zips exist today).
+- A Windows installer (a zip exists today) and in-app updates.
 - macOS code signing + notarization.
 - Desktop notifications outside the app window (inside it, they already appear).
 - Cleanup snapshots — a grace period to undo a storage cleanup.
@@ -148,14 +157,16 @@ dotnet publish src/AppiumSetupManager/AppiumSetupManager.csproj \
   -c Release -r osx-arm64 --self-contained -o artifacts/publish-osx-arm64
 ```
 
-### macOS .app bundle
+### macOS .app bundle and Linux .deb
 
 ```bash
 scripts/make-macos-bundle.sh    # assembles "Appium Setup Manager.app" from the publish output
+scripts/make-linux-deb.sh <publish-dir> <version> <output.deb>    # run on Debian/Ubuntu
 ```
 
 CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) builds all five
-targets on every push and attaches zipped binaries to tagged releases.
+targets for every pull request and attaches the macOS and Linux installers and the
+Windows zips to tagged releases.
 
 ### Project layout
 
