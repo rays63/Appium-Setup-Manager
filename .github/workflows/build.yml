@@ -119,20 +119,40 @@ jobs:
           [ "$code" -eq 124 ]
           sudo apt-get remove -y appium-setup-manager
 
+      - name: Build Windows installer (.exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.number }}"
+          $name = "AppiumSetupManager-$version-${{ matrix.name }}-setup"
+          $arch = "${{ matrix.rid }}" -replace '^win-', ''
+          $source = Resolve-Path "publish/${{ matrix.name }}"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DArch=$arch" "/DSourceDir=$source" "/DOutputName=$name" scripts\windows-installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "INSTALLER=$name.exe" >> $env:GITHUB_ENV
+
+      # The runner is x64, so the ARM installer is built but cannot be installed here.
+      - name: Check Windows installer
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $setup = Start-Process ".\$env:INSTALLER" $silent -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
+          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'Appium Setup Manager*'
+          $exe = Join-Path $key.InstallLocation 'AppiumSetupManager.exe'
+          $app = Start-Process $exe -PassThru
+          if ($app.WaitForExit(15000)) { throw "The app closed by itself with exit code $($app.ExitCode)" }
+          $app.Kill()
+          $app.WaitForExit()
+          Start-Process $key.UninstallString.Trim('"') $silent -Wait
+          if (Test-Path $exe) { throw 'The app is still there after uninstalling' }
+
       - name: Upload installer
-        if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7
         with:
           path: ${{ env.INSTALLER }}
           archive: false
-          if-no-files-found: error
-
-      - name: Upload Windows build
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v7
-        with:
-          name: AppiumSetupManager-${{ matrix.name }}
-          path: publish/${{ matrix.name }}
           if-no-files-found: error
 
   release:
@@ -147,18 +167,12 @@ jobs:
         with:
           path: artifacts
 
-      - name: Collect installers and zip the Windows builds
+      - name: Collect installers
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
           mkdir release
-          find artifacts -type f \( -name '*.dmg' -o -name '*.deb' \) -exec cp {} release/ \;
-          cd artifacts
-          for name in AppiumSetupManager-windows-*; do
-            zip -r "../release/${name}-${VERSION}.zip" "$name"
-          done
-          cd ..
+          find artifacts -type f -exec cp {} release/ \;
           ls -l release
-          # 2 dmg, 1 deb, 2 zip: never publish a release with something missing.
+          # 2 exe, 2 dmg, 1 deb: never publish a release with something missing.
           [ "$(find release -type f | wc -l)" -eq 5 ]
 
       - name: Publish release
