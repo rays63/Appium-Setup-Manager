@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Styling;
+using AppiumSetupManager.Converters;
 
 namespace AppiumSetupManager.Services;
 
@@ -56,11 +57,14 @@ public sealed class ThemeService : IThemeService
         ThemeChanged?.Invoke(this, mode);
     }
 
-    private static void Apply(ThemeMode mode) =>
+    private static void Apply(ThemeMode mode)
+    {
+        ThemeBrushes.Apply(dark: mode != ThemeMode.Light);
         Application.Current!.RequestedThemeVariant = mode switch
         {
             ThemeMode.Light => ThemeVariant.Light,
             ThemeMode.Dark  => ThemeVariant.Dark,
             _               => ThemeVariant.Dark,
         };
+    }
 }
