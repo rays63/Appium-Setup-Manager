@@ -76,12 +76,16 @@ jobs:
           mkdir dmg
           scripts/make-macos-bundle.sh "publish/${{ matrix.name }}" dmg "${{ steps.version.outputs.number }}"
           ln -s /Applications dmg/Applications
+          # Set the size ourselves: hdiutil's own estimate can be too small for the app
+          # ("No space left on device"). The spare room disappears when compressed.
+          SIZE_MB=$(( $(du -sm dmg | cut -f1) + 100 ))
           # hdiutil sometimes fails with "Resource busy" on hosted runners.
           for attempt in 1 2 3; do
-            hdiutil create -volname "Appium Setup Manager" -srcfolder dmg -format UDZO -ov "$DMG" && break
+            hdiutil create -volname "Appium Setup Manager" -srcfolder dmg -fs HFS+ -size "${SIZE_MB}m" -format UDRW -ov "$RUNNER_TEMP/writable.dmg" && break
             [ "$attempt" -lt 3 ] || exit 1
             sleep 5
           done
+          hdiutil convert "$RUNNER_TEMP/writable.dmg" -format UDZO -o "$DMG"
           echo "INSTALLER=$DMG" >> "$GITHUB_ENV"
 
       - name: Check macOS installer
